@@ -2,70 +2,113 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
 import { normalizeConfig } from '../src/config.js';
+import { ForecastService } from '../src/forecast.js';
+import { FORECAST_WIDGET, WIDGETS, WIDGET_ACTIONS, refreshWidgets } from '../src/widgets.js';
+import { CONFIG, clock, memoryStore, mockApi } from './helpers.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const widget = WIDGETS[FORECAST_WIDGET];
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+function context(config = CONFIG) {
+  const now = clock();
+  const service = new ForecastService({ store: memoryStore(), now });
+  service.configure(normalizeConfig(config));
+  return { service, now };
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
+const get = (ctx, request = {}) =>
+  widget.get(ctx, { settings: {}, language: 'en', units: 'metric', ...request });
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
+test('the forecast content is rendered exactly as sent, in every language and unit system', async (t) => {
+  mockApi(t);
+  const ctx = context();
+  for (const language of ['en', 'fr', 'de', 'es', 'it']) {
+    for (const units of ['metric', 'us']) {
+      // [] = nothing the core would drop, truncate or trim to the content budget.
+      assert.deepEqual(
+        validateWidgetContent(await get(ctx, { language, units })),
+        [],
+        `${language}/${units}`,
+      );
+    }
   }
 });
 
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
-  );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+test('the content shows the current values, the next hours and the 5 days', async (t) => {
+  mockApi(t);
+  const content = await get(context());
+  const byType = (type) => content.components.filter((c) => c.type === type);
+  const [temperature, rain, wind] = byType('value');
+  assert.equal(temperature.value, 8.5);
+  assert.equal(temperature.unit, '°C');
+  assert.equal(rain.value, 10);
+  assert.equal(wind.value, 18);
+  assert.equal(wind.unit, 'km/h');
+  assert.equal(byType('chart')[0].series[0].points.length, 15);
+  const [status] = byType('status');
+  assert.equal(status.items.length, 5);
+  assert.equal(status.items[1].value, '3° / 10° · 80 %');
+  assert.equal(status.items[1].icon, 'cloud-rain');
+  assert.equal(status.items[1].color, 'info', 'rain above the threshold');
+  assert.equal(status.items[2].color, 'warning', 'thunderstorm');
+  assert.match(byType('text')[0].text, /^Berlin, Deutschland · Partly cloudy$/);
+  const buttons = byType('button');
+  assert.equal(buttons[0].action.key, WIDGET_ACTIONS.REFRESH);
+  assert.match(buttons[1].link.url, /^https:\/\/www\.daswetter\.com\//);
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
+test('the days are labelled in the language of the user', async (t) => {
+  mockApi(t);
+  const content = await get(context(), { language: 'de' });
+  const [status] = content.components.filter((c) => c.type === 'status');
+  assert.equal(status.items[0].label, 'Mo., 14.');
+});
+
+test('the us unit system gets °F and mph', async (t) => {
+  mockApi(t);
+  const content = await get(context(), { units: 'us' });
+  const [temperature, , wind] = content.components.filter((c) => c.type === 'value');
+  assert.equal(temperature.unit, '°F');
+  assert.equal(wind.unit, 'mph');
+  assert.equal(wind.value, 11);
+});
+
+test('an unconfigured integration shows how to configure it', async (t) => {
+  const api = mockApi(t);
+  const content = await get(context({}), { language: 'fr' });
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.match(content.components[1].text, /clé d’API/);
+  assert.equal(api.calls.length, 0);
+});
+
+test('an API error is shown in the widget', async (t) => {
+  const api = mockApi(t);
+  api.routes.postalcode = () => ({ status: 401 });
+  const content = await get(context());
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.match(content.components[1].text, /refused the API key/);
+});
+
+test('the refresh button answers a short toast', async (t) => {
+  const api = mockApi(t);
+  const ctx = context();
+  await get(ctx);
+  ctx.now.advance(6 * 60_000);
+  const toast = await widget.action(ctx, { actionKey: WIDGET_ACTIONS.REFRESH, params: {} });
+  assert.equal(toast.en, 'Forecast refreshed.');
+  assert.equal(api.count('hourly'), 2);
+  const again = await widget.action(ctx, { actionKey: WIDGET_ACTIONS.REFRESH, params: {} });
+  assert.match(again.en, /Already up to date/);
+  for (const message of [toast, again]) {
+    for (const language of ['en', 'fr', 'de', 'es']) {
+      assert.ok(message[language].length <= 200, 'toasts are capped at 200 characters');
+    }
   }
 });
 
 test('an unknown widget action fails, so the user sees the error', async () => {
   await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
+    widget.action(context(), { actionKey: 'unknown', params: {} }),
     /Unknown widget action/,
   );
 });

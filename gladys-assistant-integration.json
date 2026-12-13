@@ -1,179 +1,531 @@
 {
   "manifest_version": 1,
-  "type": "device",
+  "type": "weather",
   "name": "DasWetter",
   "description": {
-    "en": "Prévisions DasWetter.com",
-    "fr": "Intégration DasWetter pour Gladys Assistant.",
-    "de": "DasWetter-Integration für Gladys Assistant.",
-    "es": "Integración de DasWetter para Gladys Assistant."
+    "en": "DasWetter.com forecasts in Gladys: current weather, next 24 hours and 5 days.",
+    "fr": "Prévisions DasWetter.com dans Gladys : météo actuelle, 24 prochaines heures et 5 jours.",
+    "de": "DasWetter.com-Vorhersagen in Gladys: aktuelles Wetter, nächste 24 Stunden und 5 Tage.",
+    "es": "Previsiones de DasWetter.com en Gladys: tiempo actual, próximas 24 horas y 5 días."
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/prohand/gladys-daswetter:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/prohand/gladys-daswetter/main/cover.png",
   "categories": ["environment"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "DasWetter.com forecasts come from the Meteored API. Create a free account on the Meteored dashboard, enable the API and copy your API key here. The free plan allows 50 requests a day: the integration keeps the forecast in cache and stays well below.",
+        "fr": "Les prévisions DasWetter.com viennent de l'API Meteored. Créez un compte gratuit sur le tableau de bord Meteored, activez l'API et copiez ici votre clé d'API. L'offre gratuite permet 50 requêtes par jour : l'intégration garde les prévisions en cache et reste bien en dessous.",
+        "de": "Die Vorhersagen von DasWetter.com kommen aus der Meteored-API. Legen Sie im Meteored-Dashboard ein kostenloses Konto an, aktivieren Sie die API und kopieren Sie Ihren API-Schlüssel hierher. Der kostenlose Tarif erlaubt 50 Anfragen pro Tag: Die Integration speichert die Vorhersage zwischen und bleibt deutlich darunter.",
+        "es": "Las previsiones de DasWetter.com proceden de la API de Meteored. Cree una cuenta gratuita en el panel de Meteored, active la API y copie aquí su clave de API. El plan gratuito permite 50 peticiones al día: la integración guarda la previsión en caché y se queda muy por debajo."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://dashboard.meteored.com/de/login",
+          "label": {
+            "en": "Meteored dashboard (API key)",
+            "fr": "Tableau de bord Meteored (clé d'API)",
+            "de": "Meteored-Dashboard (API-Schlüssel)",
+            "es": "Panel de Meteored (clave de API)"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
+      "key": "api_key",
+      "type": "secret",
+      "label": { "en": "API key", "fr": "Clé d'API", "de": "API-Schlüssel", "es": "Clave de API" },
       "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+        "en": "The key shown on your Meteored dashboard once the API is enabled.",
+        "fr": "La clé affichée sur votre tableau de bord Meteored une fois l'API activée.",
+        "de": "Der Schlüssel, den Ihr Meteored-Dashboard nach Aktivierung der API anzeigt.",
+        "es": "La clave que muestra su panel de Meteored una vez activada la API."
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
+      "key": "location",
+      "type": "section",
+      "label": { "en": "Location", "fr": "Lieu", "de": "Ort", "es": "Ubicación" },
       "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+        "en": "DasWetter forecasts for a named place. The postal code narrows the search; a postal code shared by several countries is told apart by the city and the region. The \"Test the connection\" button shows the place found.",
+        "fr": "DasWetter prévoit pour un lieu nommé. Le code postal affine la recherche ; un code postal partagé par plusieurs pays est départagé par la ville et la région. Le bouton « Tester la connexion » affiche le lieu trouvé.",
+        "de": "DasWetter erstellt Vorhersagen für einen benannten Ort. Die Postleitzahl grenzt die Suche ein; eine Postleitzahl, die es in mehreren Ländern gibt, wird über Ort und Region unterschieden. Die Schaltfläche „Verbindung testen“ zeigt den gefundenen Ort.",
+        "es": "DasWetter hace previsiones para un lugar con nombre. El código postal acota la búsqueda; un código postal compartido por varios países se distingue por la ciudad y la región. El botón «Probar la conexión» muestra el lugar encontrado."
+      }
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "city",
+      "type": "string",
+      "label": { "en": "City", "fr": "Ville", "de": "Ort", "es": "Ciudad" },
+      "placeholder": {
+        "en": "e.g. Berlin",
+        "fr": "ex. Strasbourg",
+        "de": "z. B. Berlin",
+        "es": "p. ej. Madrid"
+      },
+      "required": true
+    },
+    {
+      "key": "postcode",
+      "type": "string",
+      "label": {
+        "en": "Postal code",
+        "fr": "Code postal",
+        "de": "Postleitzahl",
+        "es": "Código postal"
+      },
+      "placeholder": {
+        "en": "e.g. 10115",
+        "fr": "ex. 67000",
+        "de": "z. B. 10115",
+        "es": "p. ej. 28001"
+      },
+      "required": false
+    },
+    {
+      "key": "region",
+      "type": "string",
+      "label": {
+        "en": "Region or country",
+        "fr": "Région ou pays",
+        "de": "Bundesland oder Land",
+        "es": "Región o país"
+      },
+      "description": {
+        "en": "Optional: only when several places share the same name or postal code.",
+        "fr": "Facultatif : seulement quand plusieurs lieux partagent le même nom ou code postal.",
+        "de": "Optional: nur wenn mehrere Orte denselben Namen oder dieselbe Postleitzahl haben.",
+        "es": "Opcional: solo cuando varios lugares comparten el mismo nombre o código postal."
+      },
+      "placeholder": {
+        "en": "e.g. Bavaria",
+        "fr": "ex. Alsace",
+        "de": "z. B. Bayern",
+        "es": "p. ej. Madrid"
+      },
+      "required": false
+    },
+    {
+      "key": "options",
+      "type": "section",
+      "label": { "en": "Options", "fr": "Options", "de": "Optionen", "es": "Opciones" },
+      "description": {
+        "en": "How often the forecast is downloaded, and when the \"Weather expected\" scene trigger fires.",
+        "fr": "Fréquence de téléchargement des prévisions, et quand le déclencheur de scène « Météo prévue » se déclenche.",
+        "de": "Wie oft die Vorhersage heruntergeladen wird und wann der Szenenauslöser „Wetter erwartet“ auslöst.",
+        "es": "Con qué frecuencia se descarga la previsión y cuándo se activa el disparador de escena «Tiempo previsto»."
+      }
+    },
+    {
+      "key": "refresh_interval",
+      "type": "number",
+      "label": {
+        "en": "Refresh interval (min)",
+        "fr": "Intervalle de rafraîchissement (min)",
+        "de": "Aktualisierungsintervall (Min.)",
+        "es": "Intervalo de actualización (min)"
+      },
+      "description": {
+        "en": "Minutes between two downloads of the hourly forecast (the daily one: three times less often).",
+        "fr": "Minutes entre deux téléchargements des prévisions horaires (les quotidiennes : trois fois moins souvent).",
+        "de": "Minuten zwischen zwei Downloads der Stundenvorhersage (die Tagesvorhersage: dreimal seltener).",
+        "es": "Minutos entre dos descargas de la previsión por horas (la diaria: tres veces menos a menudo)."
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": 60,
+      "min": 30,
+      "max": 720
     },
     {
-      "key": "poll_frequency",
+      "key": "alert_lookahead_hours",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Alert horizon (h)",
+        "fr": "Horizon des alertes (h)",
+        "de": "Vorwarnzeit (Std.)",
+        "es": "Horizonte de alertas (h)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "The \"Weather expected\" trigger looks this many hours ahead.",
+        "fr": "Le déclencheur « Météo prévue » regarde autant d'heures à l'avance.",
+        "de": "Der Auslöser „Wetter erwartet“ schaut so viele Stunden voraus.",
+        "es": "El disparador «Tiempo previsto» mira estas horas por adelantado."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": 3,
+      "min": 1,
+      "max": 24
+    },
+    {
+      "key": "rain_probability_threshold",
+      "type": "number",
+      "label": {
+        "en": "Rain probability threshold (%)",
+        "fr": "Seuil de probabilité de pluie (%)",
+        "de": "Schwelle der Regenwahrscheinlichkeit (%)",
+        "es": "Umbral de probabilidad de lluvia (%)"
+      },
+      "description": {
+        "en": "Rain or snow counts as expected from this probability.",
+        "fr": "La pluie ou la neige compte comme prévue à partir de cette probabilité.",
+        "de": "Regen oder Schnee gilt ab dieser Wahrscheinlichkeit als erwartet.",
+        "es": "La lluvia o la nieve cuenta como prevista a partir de esta probabilidad."
+      },
+      "required": false,
+      "default": 60,
+      "min": 1,
+      "max": 100
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "weather_expected",
+      "label": {
+        "en": "Weather expected (DasWetter)",
+        "fr": "Météo prévue (DasWetter)",
+        "de": "Wetter erwartet (DasWetter)",
+        "es": "Tiempo previsto (DasWetter)"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "Rain, snow, a thunderstorm or frost is forecast within the next hours (alert horizon of the configuration).",
+        "fr": "De la pluie, de la neige, un orage ou du gel est prévu dans les prochaines heures (horizon des alertes de la configuration).",
+        "de": "Regen, Schnee, ein Gewitter oder Frost wird in den nächsten Stunden erwartet (Vorwarnzeit der Konfiguration).",
+        "es": "Se prevé lluvia, nieve, tormenta o helada en las próximas horas (horizonte de alertas de la configuración)."
       },
       "fields": [
         {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
+          "key": "phenomenon",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": { "en": "Weather", "fr": "Météo", "de": "Wetter", "es": "Tiempo" },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "rain",
+              "label": { "en": "Rain", "fr": "Pluie", "de": "Regen", "es": "Lluvia" }
+            },
+            {
+              "value": "snow",
+              "label": { "en": "Snow", "fr": "Neige", "de": "Schnee", "es": "Nieve" }
+            },
+            {
+              "value": "thunderstorm",
+              "label": { "en": "Thunderstorm", "fr": "Orage", "de": "Gewitter", "es": "Tormenta" }
+            },
+            {
+              "value": "frost",
+              "label": { "en": "Frost", "fr": "Gel", "de": "Frost", "es": "Helada" }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "phenomenon",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": { "en": "Weather", "fr": "Météo", "de": "Wetter", "es": "Tiempo" }
+        },
+        {
+          "key": "starts_at",
+          "type": "string",
+          "label": {
+            "en": "Expected at",
+            "fr": "Prévu à",
+            "de": "Erwartet um",
+            "es": "Previsto a las"
+          }
+        },
+        {
+          "key": "in_hours",
+          "type": "number",
+          "label": {
+            "en": "In (hours)",
+            "fr": "Dans (heures)",
+            "de": "In (Stunden)",
+            "es": "Dentro de (horas)"
+          }
+        },
+        {
+          "key": "probability",
+          "type": "number",
+          "label": {
+            "en": "Precipitation probability (%)",
+            "fr": "Probabilité de précipitations (%)",
+            "de": "Niederschlagswahrscheinlichkeit (%)",
+            "es": "Probabilidad de precipitación (%)"
+          }
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Temperature (°C)",
+            "fr": "Température (°C)",
+            "de": "Temperatur (°C)",
+            "es": "Temperatura (°C)"
+          }
+        },
+        {
+          "key": "precipitation",
+          "type": "number",
+          "label": {
+            "en": "Precipitation (mm)",
+            "fr": "Précipitations (mm)",
+            "de": "Niederschlag (mm)",
+            "es": "Precipitación (mm)"
+          }
+        },
+        {
+          "key": "location",
+          "type": "string",
+          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "get_forecast",
+      "label": {
+        "en": "Get the DasWetter forecast",
+        "fr": "Obtenir les prévisions DasWetter",
+        "de": "DasWetter-Vorhersage abrufen",
+        "es": "Obtener la previsión de DasWetter"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Forecast of one day (today to 4 days ahead), to use in the next actions of the scene.",
+        "fr": "Prévisions d'un jour (aujourd'hui à dans 4 jours), à utiliser dans les actions suivantes de la scène.",
+        "de": "Vorhersage eines Tages (heute bis in 4 Tagen) für die nächsten Aktionen der Szene.",
+        "es": "Previsión de un día (hoy a dentro de 4 días), para usar en las siguientes acciones de la escena."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
-          "key": "device",
+          "key": "day",
           "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": { "en": "Day", "fr": "Jour", "de": "Tag", "es": "Día" },
+          "required": true,
+          "default": "0",
+          "options": [
+            {
+              "value": "0",
+              "label": { "en": "Today", "fr": "Aujourd'hui", "de": "Heute", "es": "Hoy" }
+            },
+            {
+              "value": "1",
+              "label": { "en": "Tomorrow", "fr": "Demain", "de": "Morgen", "es": "Mañana" }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "In 2 days",
+                "fr": "Dans 2 jours",
+                "de": "In 2 Tagen",
+                "es": "Dentro de 2 días"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "In 3 days",
+                "fr": "Dans 3 jours",
+                "de": "In 3 Tagen",
+                "es": "Dentro de 3 días"
+              }
+            },
+            {
+              "value": "4",
+              "label": {
+                "en": "In 4 days",
+                "fr": "Dans 4 jours",
+                "de": "In 4 Tagen",
+                "es": "Dentro de 4 días"
+              }
+            }
+          ]
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "condition",
+          "type": "string",
+          "label": {
+            "en": "Condition (clear, rain, snow...)",
+            "fr": "Condition (clear, rain, snow...)",
+            "de": "Wetterlage (clear, rain, snow...)",
+            "es": "Condición (clear, rain, snow...)"
+          }
+        },
+        {
+          "key": "description",
+          "type": "string",
+          "label": {
+            "en": "DasWetter description",
+            "fr": "Description DasWetter",
+            "de": "DasWetter-Beschreibung",
+            "es": "Descripción de DasWetter"
+          }
+        },
+        {
+          "key": "temperature_min",
+          "type": "number",
+          "label": {
+            "en": "Minimum temperature (°C)",
+            "fr": "Température minimale (°C)",
+            "de": "Tiefsttemperatur (°C)",
+            "es": "Temperatura mínima (°C)"
+          }
+        },
+        {
+          "key": "temperature_max",
+          "type": "number",
+          "label": {
+            "en": "Maximum temperature (°C)",
+            "fr": "Température maximale (°C)",
+            "de": "Höchsttemperatur (°C)",
+            "es": "Temperatura máxima (°C)"
+          }
+        },
+        {
+          "key": "precipitation",
+          "type": "number",
+          "label": {
+            "en": "Precipitation (mm)",
+            "fr": "Précipitations (mm)",
+            "de": "Niederschlag (mm)",
+            "es": "Precipitación (mm)"
+          }
+        },
+        {
+          "key": "precipitation_probability",
+          "type": "number",
+          "label": {
+            "en": "Precipitation probability (%)",
+            "fr": "Probabilité de précipitations (%)",
+            "de": "Niederschlagswahrscheinlichkeit (%)",
+            "es": "Probabilidad de precipitación (%)"
+          }
+        },
+        {
+          "key": "wind_speed",
+          "type": "number",
+          "label": {
+            "en": "Wind speed (km/h)",
+            "fr": "Vitesse du vent (km/h)",
+            "de": "Windgeschwindigkeit (km/h)",
+            "es": "Velocidad del viento (km/h)"
+          }
+        },
+        {
+          "key": "wind_gust",
+          "type": "number",
+          "label": {
+            "en": "Wind gusts (km/h)",
+            "fr": "Rafales (km/h)",
+            "de": "Windböen (km/h)",
+            "es": "Rachas de viento (km/h)"
+          }
+        },
+        {
+          "key": "uv_index",
+          "type": "number",
+          "label": {
+            "en": "Maximum UV index",
+            "fr": "Indice UV maximal",
+            "de": "Maximaler UV-Index",
+            "es": "Índice UV máximo"
+          }
+        },
+        {
+          "key": "location",
+          "type": "string",
+          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
+        }
+      ]
+    },
+    {
+      "key": "refresh_forecast",
+      "label": {
+        "en": "Refresh the DasWetter forecast",
+        "fr": "Rafraîchir les prévisions DasWetter",
+        "de": "DasWetter-Vorhersage aktualisieren",
+        "es": "Actualizar la previsión de DasWetter"
+      },
+      "description": {
+        "en": "Download the forecast now (at most once every 5 minutes, to spare the daily quota).",
+        "fr": "Télécharge les prévisions maintenant (au plus une fois toutes les 5 minutes, pour ménager le quota quotidien).",
+        "de": "Lädt die Vorhersage jetzt herunter (höchstens alle 5 Minuten, um das Tageslimit zu schonen).",
+        "es": "Descarga la previsión ahora (como máximo cada 5 minutos, para ahorrar la cuota diaria)."
+      },
+      "timeout_seconds": 30,
+      "outputs": [
+        {
+          "key": "refreshed",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Forecast downloaded",
+            "fr": "Prévisions téléchargées",
+            "de": "Vorhersage heruntergeladen",
+            "es": "Previsión descargada"
+          }
+        },
+        {
+          "key": "updated_at",
+          "type": "string",
+          "label": {
+            "en": "Forecast date",
+            "fr": "Date des prévisions",
+            "de": "Datum der Vorhersage",
+            "es": "Fecha de la previsión"
+          }
+        },
+        {
+          "key": "location",
+          "type": "string",
+          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "forecast",
+      "label": {
+        "en": "DasWetter forecast",
+        "fr": "Prévisions DasWetter",
+        "de": "DasWetter-Vorhersage",
+        "es": "Previsión de DasWetter"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Current temperature, rain and wind, the next hours and the next 5 days.",
+        "fr": "Température, pluie et vent actuels, les prochaines heures et les 5 prochains jours.",
+        "de": "Aktuelle Temperatur, Regen und Wind, die nächsten Stunden und die nächsten 5 Tage.",
+        "es": "Temperatura, lluvia y viento actuales, las próximas horas y los próximos 5 días."
+      },
+      "icon": "cloud",
+      "action_timeout_seconds": 30
     }
   ]
 }
