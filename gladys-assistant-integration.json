@@ -8,8 +8,8 @@
     "de": "DasWetter.com-Vorhersagen in Gladys: aktuelles Wetter, nächste 24 Stunden und 5 Tage.",
     "es": "Previsiones de DasWetter.com en Gladys: tiempo actual, próximas 24 horas y 5 días."
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/prohand/gladys-daswetter:1.0.0",
+  "version": "1.1.0",
+  "docker_image": "ghcr.io/prohand/gladys-daswetter:1.1.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/prohand/gladys-daswetter/main/cover.png",
   "categories": ["environment"],
@@ -45,7 +45,12 @@
     {
       "key": "api_key",
       "type": "secret",
-      "label": { "en": "API key", "fr": "Clé d'API", "de": "API-Schlüssel", "es": "Clave de API" },
+      "label": {
+        "en": "API key",
+        "fr": "Clé d'API",
+        "de": "API-Schlüssel",
+        "es": "Clave de API"
+      },
       "description": {
         "en": "The key shown on your Meteored dashboard once the API is enabled.",
         "fr": "La clé affichée sur votre tableau de bord Meteored une fois l'API activée.",
@@ -57,7 +62,12 @@
     {
       "key": "location",
       "type": "section",
-      "label": { "en": "Location", "fr": "Lieu", "de": "Ort", "es": "Ubicación" },
+      "label": {
+        "en": "Location",
+        "fr": "Lieu",
+        "de": "Ort",
+        "es": "Ubicación"
+      },
       "description": {
         "en": "DasWetter forecasts for a named place. The postal code narrows the search; a postal code shared by several countries is told apart by the city and the region. The \"Test the connection\" button shows the place found.",
         "fr": "DasWetter prévoit pour un lieu nommé. Le code postal affine la recherche ; un code postal partagé par plusieurs pays est départagé par la ville et la région. Le bouton « Tester la connexion » affiche le lieu trouvé.",
@@ -68,7 +78,12 @@
     {
       "key": "city",
       "type": "string",
-      "label": { "en": "City", "fr": "Ville", "de": "Ort", "es": "Ciudad" },
+      "label": {
+        "en": "City",
+        "fr": "Ville",
+        "de": "Ort",
+        "es": "Ciudad"
+      },
       "placeholder": {
         "en": "e.g. Berlin",
         "fr": "ex. Strasbourg",
@@ -120,7 +135,12 @@
     {
       "key": "options",
       "type": "section",
-      "label": { "en": "Options", "fr": "Options", "de": "Optionen", "es": "Opciones" },
+      "label": {
+        "en": "Options",
+        "fr": "Options",
+        "de": "Optionen",
+        "es": "Opciones"
+      },
       "description": {
         "en": "How often the forecast is downloaded, and when the \"Weather expected\" scene trigger fires.",
         "fr": "Fréquence de téléchargement des prévisions, et quand le déclencheur de scène « Météo prévue » se déclenche.",
@@ -220,23 +240,48 @@
         {
           "key": "phenomenon",
           "type": "multi_select",
-          "label": { "en": "Weather", "fr": "Météo", "de": "Wetter", "es": "Tiempo" },
+          "label": {
+            "en": "Weather",
+            "fr": "Météo",
+            "de": "Wetter",
+            "es": "Tiempo"
+          },
           "options": [
             {
               "value": "rain",
-              "label": { "en": "Rain", "fr": "Pluie", "de": "Regen", "es": "Lluvia" }
+              "label": {
+                "en": "Rain",
+                "fr": "Pluie",
+                "de": "Regen",
+                "es": "Lluvia"
+              }
             },
             {
               "value": "snow",
-              "label": { "en": "Snow", "fr": "Neige", "de": "Schnee", "es": "Nieve" }
+              "label": {
+                "en": "Snow",
+                "fr": "Neige",
+                "de": "Schnee",
+                "es": "Nieve"
+              }
             },
             {
               "value": "thunderstorm",
-              "label": { "en": "Thunderstorm", "fr": "Orage", "de": "Gewitter", "es": "Tormenta" }
+              "label": {
+                "en": "Thunderstorm",
+                "fr": "Orage",
+                "de": "Gewitter",
+                "es": "Tormenta"
+              }
             },
             {
               "value": "frost",
-              "label": { "en": "Frost", "fr": "Gel", "de": "Frost", "es": "Helada" }
+              "label": {
+                "en": "Frost",
+                "fr": "Gel",
+                "de": "Frost",
+                "es": "Helada"
+              }
             }
           ]
         }
@@ -245,7 +290,12 @@
         {
           "key": "phenomenon",
           "type": "string",
-          "label": { "en": "Weather", "fr": "Météo", "de": "Wetter", "es": "Tiempo" }
+          "label": {
+            "en": "Weather",
+            "fr": "Météo",
+            "de": "Wetter",
+            "es": "Tiempo"
+          }
         },
         {
           "key": "starts_at",
@@ -300,7 +350,12 @@
         {
           "key": "location",
           "type": "string",
-          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
+          "label": {
+            "en": "Place",
+            "fr": "Lieu",
+            "de": "Ort",
+            "es": "Lugar"
+          }
         }
       ]
     }
@@ -325,17 +380,32 @@
         {
           "key": "day",
           "type": "select",
-          "label": { "en": "Day", "fr": "Jour", "de": "Tag", "es": "Día" },
+          "label": {
+            "en": "Day",
+            "fr": "Jour",
+            "de": "Tag",
+            "es": "Día"
+          },
           "required": true,
           "default": "0",
           "options": [
             {
               "value": "0",
-              "label": { "en": "Today", "fr": "Aujourd'hui", "de": "Heute", "es": "Hoy" }
+              "label": {
+                "en": "Today",
+                "fr": "Aujourd'hui",
+                "de": "Heute",
+                "es": "Hoy"
+              }
             },
             {
               "value": "1",
-              "label": { "en": "Tomorrow", "fr": "Demain", "de": "Morgen", "es": "Mañana" }
+              "label": {
+                "en": "Tomorrow",
+                "fr": "Demain",
+                "de": "Morgen",
+                "es": "Mañana"
+              }
             },
             {
               "value": "2",
@@ -461,7 +531,12 @@
         {
           "key": "location",
           "type": "string",
-          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
+          "label": {
+            "en": "Place",
+            "fr": "Lieu",
+            "de": "Ort",
+            "es": "Lugar"
+          }
         }
       ]
     },
@@ -504,7 +579,12 @@
         {
           "key": "location",
           "type": "string",
-          "label": { "en": "Place", "fr": "Lieu", "de": "Ort", "es": "Lugar" }
+          "label": {
+            "en": "Place",
+            "fr": "Lieu",
+            "de": "Ort",
+            "es": "Lugar"
+          }
         }
       ]
     }
