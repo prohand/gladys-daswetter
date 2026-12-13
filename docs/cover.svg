@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="534" viewBox="0 0 800 534">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b4f96"/>
+      <stop offset="1" stop-color="#1f86d1"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd54a"/>
+      <stop offset="1" stop-color="#ffa21f"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="534" fill="url(#sky)"/>
+  <!-- Soft horizon bands -->
+  <path d="M0 430 C 200 400 400 460 800 420 L800 534 L0 534 Z" fill="#ffffff" fill-opacity="0.08"/>
+  <path d="M0 470 C 250 445 520 500 800 465 L800 534 L0 534 Z" fill="#ffffff" fill-opacity="0.08"/>
+
+  <!-- Pictogram: sun behind a cloud, rain drops -->
+  <g transform="translate(400 170)">
+    <g stroke="#ffc233" stroke-width="10" stroke-linecap="round">
+      <line x1="-40" y1="-128" x2="-40" y2="-104"/>
+      <line x1="-128" y1="-40" x2="-104" y2="-40"/>
+      <line x1="-102" y1="-102" x2="-85" y2="-85"/>
+      <line x1="22" y1="-102" x2="5" y2="-85"/>
+      <line x1="-102" y1="22" x2="-85" y2="5"/>
+    </g>
+    <circle cx="-40" cy="-40" r="52" fill="url(#sun)"/>
+    <path d="M-62 60 C-100 60 -110 8 -70 0 C-66 -40 -10 -52 10 -18 C40 -42 92 -20 86 18 C122 22 120 60 88 60 Z"
+          fill="#ffffff"/>
+    <g fill="#9fd3ff">
+      <path d="M-40 80 q-10 18 0 26 q10 -8 0 -26 z"/>
+      <path d="M0 92 q-10 18 0 26 q10 -8 0 -26 z"/>
+      <path d="M40 80 q-10 18 0 26 q10 -8 0 -26 z"/>
+    </g>
+  </g>
+
+  <text x="400" y="372" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+        font-size="84" font-weight="bold" fill="#ffffff">DasWetter</text>
+  <text x="400" y="420" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif"
+        font-size="26" fill="#d9ecff">Forecasts for Gladys Assistant</text>
+</svg>

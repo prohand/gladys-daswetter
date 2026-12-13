@@ -1,8 +1,6 @@
 # DasWetter
 
-Prévisions DasWetter.com
-
-_Intégration DasWetter pour Gladys Assistant._
+[DasWetter.com](https://www.daswetter.com) weather forecasts for Gladys Assistant: current weather, next 24 hours and 5 days, through the Meteored API (free API key). DasWetter becomes the Gladys weather provider, with a "weather expected" scene trigger, forecast scene actions and a dashboard widget.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 

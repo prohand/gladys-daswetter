@@ -31,13 +31,19 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+index.js                          SDK instance, shutdown, connect() — nothing else
+src/app.js                        registers every handler (weather, actions, scenes, widget), 5-min tick
+src/meteored.js                   DasWetter (Meteored) API client: search, daily/hourly forecast, symbols
+src/forecast.js                   ForecastService: place resolution, cache, quota rules (50 req/day)
+src/store.js                      JSON cache under /data (place, symbol texts — never the API key)
+src/weatherProvider.js            onWeatherGet payload (pivot format, metric/us units)
+src/conditions.js                 symbol texts -> WEATHER_CONDITIONS, compass -> degrees, labels
+src/alerts.js                     `weather_expected` scene trigger (fires on transitions)
+src/actions.js                    manifest `actions` (test_connection)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/messages.js, src/units.js     user texts (en/fr/de/es), unit conversions
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
 docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)

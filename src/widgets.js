@@ -1,167 +1,261 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widget `forecast` (manifest `widgets`), registered by src/app.js
+// with `gladys.onWidgetGet` / `gladys.onWidgetAction`.
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
-//
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// The content is declarative (the core renders it with its theme, dark mode
+// and translations): the current temperature, today's rain probability and
+// the wind as tiles, the next hours as a chart, the days of the forecast as a
+// status list, and two buttons — refresh now, open the DasWetter.com page of
+// the place. It is built from the cached forecast: showing it costs no API
+// request.
 // -----------------------------------------------------------------------------
 
-import {
-  createLogger,
-  DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
-  WIDGET_COLORS,
-} from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { createLogger, WEATHER_CONDITIONS, WIDGET_COLORS } from '@gladysassistant/integration-sdk';
+import { conditionLabel, conditionOf } from './conditions.js';
+import { NotConfiguredError, dayAt, hourAt, upcomingHours } from './forecast.js';
+import { isConfigured } from './config.js';
+import { describeError, translate, userError } from './messages.js';
+import { placeName } from './actions.js';
+import * as units from './units.js';
 
 const logger = createLogger({ name: 'widgets' });
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+export const FORECAST_WIDGET = 'forecast';
+export const WIDGET_ACTIONS = { REFRESH: 'refresh' };
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+const DAY_MS = 86_400_000;
+const STATUS_DAYS = 5;
+const CAPTION_MAX = 80;
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+function truncate(text, max) {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+// Feather icon of each condition, for the rows of the days.
+const CONDITION_ICONS = {
+  [WEATHER_CONDITIONS.CLEAR]: 'sun',
+  [WEATHER_CONDITIONS.PARTLY_CLOUDY]: 'cloud',
+  [WEATHER_CONDITIONS.CLOUD]: 'cloud',
+  [WEATHER_CONDITIONS.FOG]: 'align-justify',
+  [WEATHER_CONDITIONS.FREEZING_FOG]: 'align-justify',
+  [WEATHER_CONDITIONS.DRIZZLE]: 'cloud-drizzle',
+  [WEATHER_CONDITIONS.RAIN]: 'cloud-rain',
+  [WEATHER_CONDITIONS.POURING]: 'cloud-rain',
+  [WEATHER_CONDITIONS.FREEZING_RAIN]: 'cloud-rain',
+  [WEATHER_CONDITIONS.SLEET]: 'cloud-snow',
+  [WEATHER_CONDITIONS.SNOW]: 'cloud-snow',
+  [WEATHER_CONDITIONS.HAIL]: 'cloud-snow',
+  [WEATHER_CONDITIONS.THUNDERSTORM]: 'cloud-lightning',
+  [WEATHER_CONDITIONS.SNOW_THUNDERSTORM]: 'cloud-lightning',
+  [WEATHER_CONDITIONS.WIND]: 'wind',
+  [WEATHER_CONDITIONS.SANDSTORM]: 'wind',
+  [WEATHER_CONDITIONS.TORNADO]: 'wind',
+  [WEATHER_CONDITIONS.HURRICANE]: 'wind',
+};
+
+const SEVERE = new Set([
+  WEATHER_CONDITIONS.THUNDERSTORM,
+  WEATHER_CONDITIONS.SNOW_THUNDERSTORM,
+  WEATHER_CONDITIONS.HAIL,
+  WEATHER_CONDITIONS.FREEZING_RAIN,
+  WEATHER_CONDITIONS.TORNADO,
+  WEATHER_CONDITIONS.HURRICANE,
+]);
+
+const TEXTS = {
+  title: { en: 'DasWetter', fr: 'DasWetter', de: 'DasWetter', es: 'DasWetter' },
+  now: { en: 'Now', fr: 'Maintenant', de: 'Jetzt', es: 'Ahora' },
+  rainToday: { en: 'Rain today', fr: 'Pluie aujourd’hui', de: 'Regen heute', es: 'Lluvia hoy' },
+  wind: { en: 'Wind', fr: 'Vent', de: 'Wind', es: 'Viento' },
+  nextHours: {
+    en: 'Next hours',
+    fr: 'Prochaines heures',
+    de: 'Nächste Stunden',
+    es: 'Próximas horas',
+  },
+  temperature: { en: 'Temperature', fr: 'Température', de: 'Temperatur', es: 'Temperatura' },
+  refresh: { en: 'Refresh', fr: 'Actualiser', de: 'Aktualisieren', es: 'Actualizar' },
+  refreshed: {
+    en: 'Forecast refreshed.',
+    fr: 'Prévisions actualisées.',
+    de: 'Vorhersage aktualisiert.',
+    es: 'Previsión actualizada.',
+  },
+  upToDate: {
+    en: 'Already up to date (refreshed less than 5 minutes ago).',
+    fr: 'Déjà à jour (actualisé il y a moins de 5 minutes).',
+    de: 'Bereits aktuell (vor weniger als 5 Minuten aktualisiert).',
+    es: 'Ya está al día (actualizado hace menos de 5 minutos).',
+  },
+  noForecast: {
+    en: 'No forecast yet.',
+    fr: 'Pas encore de prévisions.',
+    de: 'Noch keine Vorhersage.',
+    es: 'Aún no hay previsión.',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
+function dayLabel(day, language) {
+  // Noon of the day: the label stays right whatever the container time zone.
+  const date = new Date(day.start + DAY_MS / 2);
+  try {
+    return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric' }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric' }).format(date);
+  }
 }
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
-    return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
-    };
+function dayRow(day, snapshot, { language, units: system, config }) {
+  const condition = conditionOf(day, snapshot.symbols);
+  const min = units.temperature(day.temperatureMin, system);
+  const max = units.temperature(day.temperatureMax, system);
+  const rainy = (day.precipitationProbability ?? 0) >= config.rain_probability_threshold;
+  let color = WIDGET_COLORS.NEUTRAL;
+  if (SEVERE.has(condition)) {
+    color = WIDGET_COLORS.WARNING;
+  } else if (rainy) {
+    color = WIDGET_COLORS.INFO;
   }
-  return { value, color };
+  const rain =
+    day.precipitationProbability === undefined ? '' : ` · ${day.precipitationProbability} %`;
+  return {
+    label: dayLabel(day, language),
+    icon: CONDITION_ICONS[condition] ?? 'cloud',
+    value: `${min}° / ${max}°${rain}`,
+    color,
+  };
+}
+
+function messageContent(text, language) {
+  return {
+    ttl_seconds: 300,
+    components: [
+      { type: 'text', variant: 'heading', text: translate(TEXTS.title, language) },
+      { type: 'text', variant: 'body', text: translate(text, language) },
+    ],
+  };
+}
+
+/** The content of the `forecast` widget. */
+export async function buildForecastContent(ctx, { language = 'en', units: system = 'metric' }) {
+  const config = ctx.service.config;
+  if (!isConfigured(config)) {
+    return messageContent(describeError(new NotConfiguredError()), language);
+  }
+  let snapshot;
+  try {
+    snapshot = await ctx.service.getForecast();
+  } catch (err) {
+    return messageContent(describeError(err), language);
+  }
+  const now = ctx.now();
+  const current = hourAt(snapshot.hours, now) ?? snapshot.hours.at(-1);
+  if (!current) {
+    return messageContent(TEXTS.noForecast, language);
+  }
+  const today = dayAt(snapshot.days, 0, now);
+  const condition = conditionOf(current, snapshot.symbols);
+  const components = [
+    {
+      type: 'text',
+      variant: 'caption',
+      text: truncate(
+        `${placeName(snapshot.location)} · ${translate(conditionLabel(condition), language)}`,
+        CAPTION_MAX,
+      ),
+    },
+    {
+      type: 'value',
+      label: translate(TEXTS.now, language),
+      icon: 'thermometer',
+      value: units.temperature(current.temperature, system),
+      unit: units.temperatureUnit(system),
+    },
+  ];
+  if (today?.precipitationProbability !== undefined) {
+    components.push({
+      type: 'value',
+      label: translate(TEXTS.rainToday, language),
+      icon: 'umbrella',
+      value: today.precipitationProbability,
+      unit: '%',
+    });
+  }
+  if (current.windSpeed !== undefined) {
+    components.push({
+      type: 'value',
+      label: translate(TEXTS.wind, language),
+      icon: 'wind',
+      value: units.displayWindSpeed(current.windSpeed, system),
+      unit: units.windUnit(system),
+    });
+  }
+  const points = upcomingHours(snapshot.hours, now).map((hour) => ({
+    t: new Date(hour.start).toISOString(),
+    v: units.temperature(hour.temperature, system),
+  }));
+  if (points.length >= 2) {
+    components.push({
+      type: 'chart',
+      chart_type: 'line',
+      title: translate(TEXTS.nextHours, language),
+      unit: units.temperatureUnit(system),
+      series: [{ name: translate(TEXTS.temperature, language), points }],
+    });
+  }
+  const days = snapshot.days.filter((d) => d.start + DAY_MS > now).slice(0, STATUS_DAYS);
+  if (days.length > 0) {
+    components.push({
+      type: 'status',
+      items: days.map((day) => dayRow(day, snapshot, { language, units: system, config })),
+    });
+  }
+  components.push({
+    type: 'button',
+    label: translate(TEXTS.refresh, language),
+    icon: 'refresh-cw',
+    style: 'secondary',
+    action: { key: WIDGET_ACTIONS.REFRESH },
+  });
+  if (typeof snapshot.url === 'string' && snapshot.url.startsWith('https://')) {
+    components.push({
+      type: 'button',
+      label: 'DasWetter.com',
+      icon: 'external-link',
+      style: 'secondary',
+      link: { url: snapshot.url },
+    });
+  }
+  // The data moves every hour at most, and src/app.js nudges the widget
+  // after each download: the TTL is only a safety net.
+  return { ttl_seconds: 900, components };
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
+  [FORECAST_WIDGET]: {
+    async get(ctx, request) {
+      logger.debug(`onWidgetGet <- ${FORECAST_WIDGET}`);
+      return buildForecastContent(ctx, request);
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    // A successful action makes the core refetch the content: no nudge needed.
+    async action(ctx, { actionKey }) {
+      logger.info(`onWidgetAction <- ${FORECAST_WIDGET}.${actionKey}`);
+      if (actionKey !== WIDGET_ACTIONS.REFRESH) {
+        throw new Error(`Unknown widget action: ${actionKey}`);
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      let result;
+      try {
+        result = await ctx.service.refresh({ force: true });
+      } catch (err) {
+        throw userError(err);
+      }
+      return result.refreshed ? TEXTS.refreshed : TEXTS.upToDate;
     },
   },
 };
 
-/**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
- */
+/** Ask the core to re-pull every widget now (fire-and-forget, rate-limited). */
 export function refreshWidgets(gladys) {
   for (const key of Object.keys(WIDGETS)) {
     gladys.requestWidgetRefresh(key);

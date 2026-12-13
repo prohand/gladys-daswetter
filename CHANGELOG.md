@@ -13,5 +13,27 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the DasWetter integration, created from the Gladys JavaScript template.
+- DasWetter.com (Meteored API) weather provider for Gladys: current weather, next 24 hours and
+  5 days, in the unit system of the user, for the dashboard weather widget, the assistant and
+  the weather scenes.
+- Configuration: API key, city, optional postal code and region, refresh interval; a "Test the
+  connection" button shows the place found and the requests spent today.
+- Forecast cache under the free plan quota (50 requests a day): the place and the weather symbol
+  texts are remembered in `/data`, the last good forecast is served when the API fails.
+- Scene trigger "Weather expected": rain, snow, a thunderstorm or frost forecast within the next
+  hours.
+- Scene actions "Get the DasWetter forecast" (one day, today to 4 days ahead) and "Refresh the
+  DasWetter forecast".
+- Dashboard widget "DasWetter forecast": current values, next hours chart, next 5 days.
+- Texts in English, French, German and Spanish.
+
+### Changed
+
+- `@gladysassistant/integration-sdk` checked at its latest version, 0.16.1.
+
+### Removed
+
+- The example code of the template (demo devices, Open-Meteo weather station, demo scene
+  trigger, scene action and widget).
 
 [Unreleased]: https://github.com/prohand/gladys-daswetter/commits/main
