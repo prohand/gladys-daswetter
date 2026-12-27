@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-27
+
 ### Fixed
 
 - Memory growth: the date formatters are now reused instead of being created again for every date, which could fill the memory of the container over time.
@@ -46,6 +48,7 @@ the notes of the version's GitHub Release.
 - The example code of the template (demo devices, Open-Meteo weather station, demo scene
   trigger, scene action and widget).
 
-[Unreleased]: https://github.com/prohand/gladys-daswetter/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/prohand/gladys-daswetter/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/prohand/gladys-daswetter/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/prohand/gladys-daswetter/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/prohand/gladys-daswetter/releases/tag/v1.1.0
