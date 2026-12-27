@@ -17,6 +17,7 @@ import { isConfigured } from './config.js';
 import { describeError, translate, userError } from './messages.js';
 import { placeName } from './actions.js';
 import * as units from './units.js';
+import { dateFormatter } from './dateFormatter.js';
 
 const logger = createLogger({ name: 'widgets' });
 
@@ -99,9 +100,9 @@ function dayLabel(day, language) {
   // Noon of the day: the label stays right whatever the container time zone.
   const date = new Date(day.start + DAY_MS / 2);
   try {
-    return new Intl.DateTimeFormat(language, { weekday: 'short', day: 'numeric' }).format(date);
+    return dateFormatter(language, { weekday: 'short', day: 'numeric' }).format(date);
   } catch {
-    return new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric' }).format(date);
+    return dateFormatter('en', { weekday: 'short', day: 'numeric' }).format(date);
   }
 }
 
